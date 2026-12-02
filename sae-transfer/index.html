@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>When Do Sparse Autoencoders Transfer Across Adapted Vision Models?</title>
+<meta name="description" content="UniReps 2026 (Proceedings Track). When is a sparse autoencoder trained on a pretrained vision encoder still a faithful interpreter after the encoder is adapted to a new domain?">
+<meta property="og:type" content="website">
+<meta property="og:title" content="When Do Sparse Autoencoders Transfer Across Adapted Vision Models?">
+<meta property="og:description" content="Reusing an ImageNet-trained SAE on an adapted encoder costs about five accuracy points; a domain-matched SAE recovers most of it. UniReps 2026.">
+<meta property="og:image" content="https://sunayana-981.github.io/sae-transfer/assets/overview.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://sunayana-981.github.io/sae-transfer/">
+<style>
+:root{
+  --bg:#faf7f0; --bg-elev:#ffffff; --text:#201d16; --text-2:#4a4234; --muted:#6f6656;
+  --accent:#2f6bd8; --accent-hover:#244f91; --rule:#e4ddcf; --chip:#f2efe7; --code-bg:#f2efe7;
+  --gsae:#c26a10; --ftsae:#2f5fb8; --figure-bg:#ffffff;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0b0c10; --bg-elev:#14161c; --text:#f2f2f4; --text-2:#c9c9d1; --muted:#9a9aa6;
+    --accent:#5b9dff; --accent-hover:#8ab8ff; --rule:#262a33; --chip:#1b1e26; --code-bg:#14161c;
+    --gsae:#f0a050; --ftsae:#7fa8ff; --figure-bg:#ffffff;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0b0c10; --bg-elev:#14161c; --text:#f2f2f4; --text-2:#c9c9d1; --muted:#9a9aa6;
+  --accent:#5b9dff; --accent-hover:#8ab8ff; --rule:#262a33; --chip:#1b1e26; --code-bg:#14161c;
+  --gsae:#f0a050; --ftsae:#7fa8ff; --figure-bg:#ffffff;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);
+  font:17px/1.62 "Iowan Old Style","Palatino Linotype",Palatino,Georgia,"Times New Roman",serif;}
+.sans{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+a{color:var(--accent);text-decoration:none} a:hover{color:var(--accent-hover);text-decoration:underline}
+.wrap{max-width:960px;margin:0 auto;padding:0 16px}
+header{padding:56px 0 28px;text-align:center;border-bottom:1px solid var(--rule)}
+.venue{display:inline-block;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:14px}
+h1{font-size:clamp(28px,4.6vw,42px);line-height:1.15;margin:0 auto 18px;max-width:820px;font-weight:700;letter-spacing:-.01em}
+.authors{font-size:18px;margin:0 0 6px}
+.authors span{white-space:nowrap;margin:0 8px}
+.affils{font-size:14.5px;color:var(--text-2);margin:0 0 22px}
+.affils span{margin:0 8px;white-space:nowrap}
+sup{font-size:.7em}
+.links{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:6px}
+.btn{display:inline-flex;align-items:center;gap:7px;padding:9px 16px;border-radius:999px;background:var(--text);color:var(--bg);
+  font:600 14.5px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+.btn:hover{color:var(--bg);text-decoration:none;opacity:.86}
+.btn svg{width:16px;height:16px;fill:currentColor}
+.btn.soon{background:transparent;color:var(--muted);border:1px dashed var(--muted);cursor:default}
+.btn.soon:hover{opacity:1}
+section{padding:36px 0;border-bottom:1px solid var(--rule)}
+section:last-of-type{border-bottom:0}
+h2{font-size:26px;margin:0 0 14px;letter-spacing:-.005em}
+h3{font-size:19px;margin:28px 0 8px}
+p{margin:0 0 14px}
+.tldr{font-size:19px;line-height:1.55;max-width:820px;margin:0 auto;text-align:center;color:var(--text-2)}
+.tldr b{color:var(--text)}
+figure{margin:18px 0 8px}
+figure .img{background:var(--figure-bg);border:1px solid var(--rule);border-radius:10px;padding:12px;overflow-x:auto}
+figure img{display:block;max-width:100%;height:auto;margin:0 auto}
+figure.wide .img img{min-width:640px}
+figcaption{font-size:15px;line-height:1.5;color:var(--text-2);margin-top:8px}
+figcaption b{color:var(--text)}
+.g{color:var(--gsae);font-weight:700}.f{color:var(--ftsae);font-weight:700}
+.finding{display:grid;grid-template-columns:40px 1fr;gap:4px 12px;align-items:start;margin-top:30px}
+.finding .num{font:700 15px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;width:30px;height:30px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;background:var(--chip);color:var(--text);margin-top:3px}
+.finding h3{margin:3px 0 6px}
+.finding .body{min-width:0}
+.tag{display:inline-block;font:600 11.5px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;letter-spacing:.05em;text-transform:uppercase;
+  padding:4px 7px;border-radius:5px;background:var(--chip);color:var(--muted);vertical-align:2px;margin-left:6px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:18px 0 6px}
+.stat{background:var(--bg-elev);border:1px solid var(--rule);border-radius:10px;padding:14px 16px}
+.stat .v{font:700 28px/1.1 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+.stat .l{font-size:14px;color:var(--text-2);margin-top:4px}
+ol.check{padding-left:22px;margin:8px 0 0} ol.check li{margin:6px 0}
+pre{background:var(--code-bg);border:1px solid var(--rule);border-radius:10px;padding:16px;overflow-x:auto;font:13.5px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;margin:0}
+.bibwrap{position:relative}
+.copy{position:absolute;top:10px;right:10px;font:600 12.5px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;padding:7px 10px;border-radius:7px;border:1px solid var(--rule);background:var(--bg-elev);color:var(--text);cursor:pointer}
+footer{padding:28px 0 48px;font-size:14px;color:var(--muted);text-align:center}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media (max-width:700px){
+  body{font-size:16px}
+  header{padding:36px 0 22px}
+  .stats{grid-template-columns:1fr}
+  .two{grid-template-columns:1fr}
+  .finding{grid-template-columns:1fr}
+  .finding .num{display:none}
+  .authors span,.affils span{display:inline-block}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="venue sans">UniReps 2026 &middot; Proceedings Track</div>
+    <h1>When Do Sparse Autoencoders Transfer Across Adapted Vision Models?</h1>
+    <p class="authors">
+      <span>Sunayana Samavedam<sup>1</sup></span>
+      <span>Deepika Vemuri<sup>2</sup></span>
+      <span>Venkat Adithya Amula<sup>1</sup></span>
+      <span>P J Narayanan<sup>1</sup></span>
+      <span>Vineeth N. Balasubramanian<sup>3</sup></span>
+    </p>
+    <p class="affils">
+      <span><sup>1</sup>IIIT Hyderabad</span>
+      <span><sup>2</sup>IIT Hyderabad</span>
+      <span><sup>3</sup>Microsoft Research India</span>
+    </p>
+    <nav class="links" aria-label="Paper resources">
+      <a class="btn" href="paper.pdf"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h9l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm8 1.5V8h4.5L14 3.5zM8 12h8v1.5H8V12zm0 3h8v1.5H8V15zm0 3h5v1.5H8V18z"/></svg>Paper</a>
+      <a class="btn" href="https://openreview.net/forum?id=E2QyG68ve5"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v12H7l-3 3V4zm3 4v1.5h10V8H7zm0 3v1.5h7V11H7z"/></svg>OpenReview</a>
+      <a class="btn" href="https://github.com/sunayana-981/sae-domain-shift"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.53-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.71 1.26 3.37.96.1-.75.4-1.26.73-1.55-2.56-.29-5.25-1.28-5.25-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.69 5.39-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5z"/></svg>Code</a>
+      <!-- SLIDES: replace with <a class="btn" href="slides.pdf">…Slides</a> once the deck exists -->
+      <span class="btn soon" title="Slides will be posted after the workshop talk">Slides (soon)</span>
+      <!-- VIDEO: replace with <a class="btn" href="VIDEO_URL">…Video</a> once the recording exists -->
+      <span class="btn soon" title="Video will be posted after the workshop">Video (soon)</span>
+      <a class="btn" href="#bibtex"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h11l3 3v15H5V3zm2 4v1.5h10V7H7zm0 3.5V12h10v-1.5H7zm0 3.5v1.5h6V14H7z"/></svg>BibTeX</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+<section>
+  <div class="wrap">
+    <p class="tldr">Interpretability work often reuses a sparse autoencoder (SAE) trained on a base model to study its fine-tuned variants. <b>Across four vision encoders and 15 benchmarks, reusing an ImageNet-trained SAE on an adapted encoder costs about five accuracy points, and an SAE trained on the adapted encoder's target-domain activations recovers most of the loss.</b> Reconstruction, class selectivity, and intervention tests do not always agree, so a reused SAE should be checked with all three.</p>
+    <figure>
+      <div class="img"><img src="assets/overview.png" width="1230" height="351" alt="Study overview: (a) a generic SAE trained on the base encoder's ImageNet activations and a domain-matched SAE trained on the adapted encoder's target-domain activations; (b) three configurations ZS+G-SAE, FT+G-SAE and FT+FT-SAE evaluated with five diagnostics; (c) main findings."></div>
+      <figcaption><b>Figure 1. Study overview.</b> (a) A generic SAE (<span class="g">G-SAE</span>, orange, solid border) is trained once on the base encoder's ImageNet activations; a domain-matched SAE (<span class="f">FT-SAE</span>, blue, dashed border) is trained on the adapted encoder's target-domain activations. (b) We compare the G-SAE on the base encoder (ZS+G-SAE), the G-SAE reused on the adapted encoder (FT+G-SAE), and the FT-SAE on the adapted encoder (FT+FT-SAE). (c) Main findings; averages are over Table 1.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section id="abstract">
+  <div class="wrap">
+    <h2>Abstract</h2>
+    <p>Representational similarity motivates reusing analysis tools across related neural models. We ask whether a sparse autoencoder (SAE) trained on a pretrained vision encoder remains a faithful interpreter after the encoder is adapted to a new domain. We compare a generic SAE (G-SAE), trained once on the base model's ImageNet activations, with an SAE trained on the adapted model's target-domain activations (FT-SAE), across four encoders, weight- and prompt-based adapters, multiple SAE architectures, and 15 benchmarks. We measure how much task accuracy survives when activations are replaced by their SAE reconstruction, how well the SAE reconstructs them, how selectively its latents respond to target classes, and how much editing selected latents changes the model's predictions. Reusing the G-SAE on adapted activations costs about five accuracy points on average and often weakens reconstruction and class selectivity; the FT-SAE recovers most of this loss. The measures do not always agree, so good reconstruction alone does not show that a dictionary transfers. In an exploratory eight-domain analysis, the distance between target and ImageNet class names tracks G-SAE degradation more closely than the distance between their images. Latent edits that keep the SAE's reconstruction error in place give a behavioral test: on EuroSAT and PathMNIST, editing selected FT-SAE latents changes predictions more than editing G-SAE latents, relative to random latents with matched activity, although removing and amplifying features behave differently. A reused SAE should therefore be validated on the adapted model with reconstruction, selectivity, and interventions together, rather than assuming that related model weights imply a shared interpretability basis.</p>
+  </div>
+</section>
+
+<section id="findings">
+  <div class="wrap">
+    <h2>Findings</h2>
+    <div class="stats sans">
+      <div class="stat"><div class="v">4.9&ndash;5.4</div><div class="l">accuracy points lost, on average per encoder, when the G-SAE is reused on the adapted encoder</div></div>
+      <div class="stat"><div class="v">3.8&ndash;4.1</div><div class="l">points recovered by the FT-SAE with the adapted encoder held fixed</div></div>
+      <div class="stat"><div class="v">4 &times; 15</div><div class="l">encoders (CLIP, SigLIP 2, ALIGN, DINOv2) &times; benchmarks, plus several SAE architectures</div></div>
+    </div>
+
+    <div class="finding">
+      <div class="num">1</div>
+      <div class="body">
+        <h3>Direct reuse loses task information</h3>
+        <p>Replacing the adapted encoder's activations with the G-SAE reconstruction (FT+G-SAE) costs accuracy on every benchmark; the FT-SAE recovers most of it. The same ordering holds for JumpReLU, Top-<i>k</i>, and Matryoshka SAEs and for DoRA adaptation (paper appendix).</p>
+        <figure class="wide">
+          <div class="img"><img src="assets/table1_main.png" width="1223" height="962" loading="lazy" alt="Table 1: classification accuracy for CLIP, SigLIP, DINOv2 and ALIGN on 15 benchmarks under ZS, FT, ZS+G-SAE, FT+G-SAE and FT+FT-SAE, with a delta row showing FT-SAE minus G-SAE."></div>
+          <figcaption><b>Table 1.</b> Classification accuracy (%). ZS: base (unadapted) encoder; FT: LoRA-adapted encoder; +G-SAE / +FT-SAE: hooked activations replaced by the reconstruction of the generic or domain-matched SAE. &Delta; (FT&minus;G): accuracy recovered by domain matching with the adapted model fixed.</figcaption>
+        </figure>
+      </div>
+    </div>
+
+    <div class="finding">
+      <div class="num">2</div>
+      <div class="body">
+        <h3>Frozen backbone weights do not guarantee a transferable dictionary</h3>
+        <p>MaPLe and TAP keep CLIP's weights frozen and learn prompts, yet reusing the G-SAE costs up to 79.6 points (TAP, PathMNIST), far more than with LoRA. Prompts change the activations an SAE sees even when no weight changes.</p>
+        <figure>
+          <div class="img"><img src="assets/table2_adapters.png" width="840" height="511" loading="lazy" alt="Table 2: CLIP accuracy for LoRA, MaPLe and TAP with FT, FT+G-SAE and FT+FT-SAE on seven datasets."></div>
+          <figcaption><b>Table 2.</b> CLIP accuracy (%) for weight-based LoRA and prompt-based MaPLe and TAP. Bold marks the better SAE condition within each adapter.</figcaption>
+        </figure>
+      </div>
+    </div>
+
+    <div class="finding">
+      <div class="num">3</div>
+      <div class="body">
+        <h3>Reconstruction and selectivity give complementary evidence</h3>
+        <p>With the G-SAE, the mean SAE codes of different classes are almost as similar as a class to itself; the FT-SAE separates them. Reconstruction alone can mislead: on CLIP&ndash;PathMNIST the FT-SAE is more accurate although it reconstructs worse (cosine 0.730 vs. 0.882).</p>
+        <figure>
+          <div class="img">
+            <img src="assets/fig_heatmap_eurosat.png" width="2000" height="662" loading="lazy" alt="Class-pooled cosine similarity heatmaps on EuroSAT for ZS+G-SAE, FT+G-SAE and FT+FT-SAE.">
+            <img src="assets/fig_heatmap_pathmnist.png" width="2000" height="666" loading="lazy" alt="Class-pooled cosine similarity heatmaps on PathMNIST for ZS+G-SAE, FT+G-SAE and FT+FT-SAE." style="margin-top:8px">
+          </div>
+          <figcaption><b>Figure 3.</b> Cosine similarity between the mean CLS-token SAE codes of two classes (darker red = more similar) on EuroSAT (top) and PathMNIST (bottom); columns ZS+G-SAE, FT+G-SAE, FT+FT-SAE. Mean off-diagonal similarity is about 0.90 with the G-SAE and 0.35 (EuroSAT) / 0.50 (PathMNIST) with the FT-SAE.</figcaption>
+        </figure>
+        <figure>
+          <div class="img"><img src="assets/fig_teaser.png" width="1098" height="483" loading="lazy" alt="Top-activating images for class-associated SAE units on UCF101 rafting and CUB crow under the generic SAE on base and adapted activations and the domain-matched SAE."></div>
+          <figcaption><b>Figure 2.</b> Top-activating images for class-associated units on UCF101 (rafting) and CUB (crow). LPTM: large pretrained model; FT-LPTM: its adapted version. The G-SAE on base (top) and adapted (middle) activations emphasizes different visual cues from the FT-SAE (bottom). Units are selected separately per configuration.</figcaption>
+        </figure>
+      </div>
+    </div>
+
+    <div class="finding">
+      <div class="num">4</div>
+      <div class="body">
+        <h3>Selected FT-SAE latents have larger behavioral effects</h3>
+        <p>We edit one latent at a time while keeping the SAE's reconstruction error in place, so an unchanged code is an exact no-op. Relative to activity-matched random latents, G-SAE effects are indistinguishable from zero in all four conditions; FT-SAE effects are larger in all four, and the difference excludes zero in three. Removing features (necessity) and amplifying them (sufficiency) behave differently across domains.</p>
+        <figure>
+          <div class="img"><img src="assets/table4_interventions.png" width="1235" height="203" loading="lazy" alt="Table 4: control-adjusted target-class margin changes for ablation and amplification of selected G-SAE and FT-SAE latents on EuroSAT and PathMNIST, with bootstrap intervals."></div>
+          <figcaption><b>Table 4.</b> Control-adjusted target-class margin changes for single-latent edits on LoRA-adapted CLIP (20 latents per SAE); brackets are bootstrap 95% intervals over latent/control pairs.</figcaption>
+        </figure>
+        <figure>
+          <div class="img"><img src="assets/table5_necessity.png" width="1100" height="291" loading="lazy" alt="Table 5: necessity and sufficiency gaps between FT-SAE and G-SAE across Caltech101, DTD, EuroSAT and PathMNIST."></div>
+          <figcaption><b>Table 5.</b> FT-SAE minus G-SAE necessity gaps grow with image distance from ImageNet (MMD&sup2;); sufficiency shows no comparable trend. Four domains, one SAE seed per dataset: descriptive only.</figcaption>
+        </figure>
+      </div>
+    </div>
+
+    <div class="finding">
+      <div class="num">5</div>
+      <div class="body">
+        <h3>A bigger generic dictionary does not close the gap</h3>
+        <p>Growing the G-SAE from 32&times; to 128&times; expansion helps, but it stays below a 64&times; FT-SAE on all seven datasets; training the G-SAE on CC3M instead of ImageNet is worse.</p>
+        <figure>
+          <div class="img"><img src="assets/table6_capacity.png" width="804" height="454" loading="lazy" alt="Table 6: CLIP accuracy for G-SAEs with expansion factors 32, 64 and 128 trained on ImageNet, a 64x G-SAE trained on CC3M, and a 64x FT-SAE."></div>
+          <figcaption><b>Table 6.</b> CLIP accuracy (%) after LoRA adaptation for G-SAEs of increasing size and training corpus versus the FT-SAE.</figcaption>
+        </figure>
+      </div>
+    </div>
+
+    <div class="finding">
+      <div class="num">6</div>
+      <div class="body">
+        <h3>Conceptual overlap beyond visual distance <span class="tag">exploratory</span></h3>
+        <p>In an eight-domain CLIP analysis, how far a domain's images are from ImageNet barely predicts G-SAE degradation (R&sup2; = 0.004), while how far its class names are from ImageNet's class names tracks it closely (Spearman &rho; = 0.95; leave-one-domain-out R&sup2; = 0.51). Oxford Pets is visually distant but conceptually covered by ImageNet's dog and cat classes. This measure was built after seeing the data and has not been tested on held-out domains.</p>
+        <figure>
+          <div class="img"><img src="assets/table3_predictor.png" width="1116" height="508" loading="lazy" alt="Table 3: image-embedding distance, concept gap and degradation for eight domains with association statistics."></div>
+          <figcaption><b>Table 3.</b> Image-embedding distance (MMD&sup2;) vs. class-name distance (concept_gap) as predictors of G-SAE degradation on LoRA-adapted CLIP ViT-B/16.</figcaption>
+        </figure>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="practice">
+  <div class="wrap">
+    <h2>Before reusing an SAE on an adapted model</h2>
+    <ol class="check">
+      <li><b>Measure task accuracy with the reconstruction in the loop</b> on the adapted model and target data, not only on the base model.</li>
+      <li><b>Check reconstruction and selectivity separately</b>: a dictionary can reconstruct well yet merge target classes, or reconstruct worse yet carry more task information.</li>
+      <li><b>Test interventions with an error-preserving edit</b> and activity-matched controls before using latents to steer the adapted model.</li>
+      <li><b>Expect more trouble when the target classes are far from the reference vocabulary</b>, even if the images look close.</li>
+    </ol>
+    <p style="margin-top:14px">The <a href="https://github.com/sunayana-981/sae-domain-shift">code release</a> covers every experiment in the paper, including these diagnostics.</p>
+  </div>
+</section>
+
+<section id="more-figures">
+  <div class="wrap">
+    <h2>More from the paper</h2>
+    <figure>
+      <div class="img">
+        <img src="assets/fig_tsne_eurosat.png" width="2000" height="511" loading="lazy" alt="t-SNE of image-level SAE codes on EuroSAT for ZS+G-SAE, FT+G-SAE and FT+FT-SAE, colored by class.">
+        <img src="assets/fig_tsne_pathmnist.png" width="2000" height="519" loading="lazy" alt="t-SNE of image-level SAE codes on PathMNIST for ZS+G-SAE, FT+G-SAE and FT+FT-SAE, colored by class." style="margin-top:8px">
+      </div>
+      <figcaption><b>Appendix figure.</b> t-SNE projections of image-level SAE codes for EuroSAT (top) and PathMNIST (bottom), colored by class; columns ZS+G-SAE, FT+G-SAE, FT+FT-SAE. Each panel is embedded independently, so the panels show qualitative structure only.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section id="bibtex">
+  <div class="wrap">
+    <h2>BibTeX</h2>
+    <div class="bibwrap">
+      <button class="copy" type="button" id="copybib">Copy</button>
+<pre id="bib">@inproceedings{samavedam2026saetransfer,
+  title     = {When Do Sparse Autoencoders Transfer Across Adapted Vision Models?},
+  author    = {Samavedam, Sunayana and Vemuri, Deepika and Amula, Venkat Adithya and
+               Narayanan, P J and Balasubramanian, Vineeth N.},
+  booktitle = {Proceedings of the IV Edition of the Workshop on Unifying
+               Representations in Neural Models (UniReps 2026)},
+  year      = {2026},
+  url       = {https://openreview.net/forum?id=E2QyG68ve5}
+}</pre>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="sans">
+  <div class="wrap">&copy; 2026 the authors &middot; <a href="https://sunayana-981.github.io/">Sunayana Samavedam</a></div>
+</footer>
+
+<script>
+(function(){
+  var b=document.getElementById('copybib');
+  if(!b) return;
+  b.addEventListener('click',function(){
+    var t=document.getElementById('bib').innerText;
+    try{
+      navigator.clipboard.writeText(t).then(function(){b.textContent='Copied';setTimeout(function(){b.textContent='Copy'},1500)});
+    }catch(e){b.textContent='Select and copy';}
+  });
+})();
+</script>
+</body>
+</html>

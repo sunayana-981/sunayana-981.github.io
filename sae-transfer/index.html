@@ -175,7 +175,7 @@ footer{padding:28px 0 48px;font-size:14px;color:var(--muted);text-align:center}
       <div class="num">2</div>
       <div class="body">
         <h3>Frozen backbone weights do not guarantee a transferable dictionary</h3>
-        <p>MaPLe and TAP keep CLIP's weights frozen and learn prompts, yet reusing the G-SAE costs up to 79.6 points (TAP, PathMNIST), far more than with LoRA. Prompts change the activations an SAE sees even when no weight changes.</p>
+        <p>MaPLe and TAP keep CLIP's weights frozen and learn prompts, yet reusing the G-SAE costs up to 79.6 points (TAP, PathMNIST). After TAP the loss exceeds LoRA's on every dataset, and after MaPLe on several. Prompts change the activations an SAE sees even when no weight changes.</p>
         <figure>
           <div class="img"><img src="assets/table2_adapters.png" width="840" height="511" loading="lazy" alt="Table 2: CLIP accuracy for LoRA, MaPLe and TAP with FT, FT+G-SAE and FT+FT-SAE on seven datasets."></div>
           <figcaption><b>Table 2.</b> CLIP accuracy (%) for weight-based LoRA and prompt-based MaPLe and TAP. Bold marks the better SAE condition within each adapter.</figcaption>
